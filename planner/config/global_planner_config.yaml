@@ -1,0 +1,35 @@
+# SURE-UAV Confidence-Aware Global Planner Configuration
+
+grid:
+  resolution: 1.0          # meters per cell
+  origin: [0.0, 0.0]       # world (x, y) of cell (0, 0) bottom-left corner
+  obstacle_clearance: 1.0  # minimum required clearance from obstacles (meters)
+  occupied_threshold: 0.5  # occupancy value >= threshold is treated as obstacle
+
+astar:
+  heuristic: "octile"      # "octile" or "euclidean"
+  allow_diagonal_corner_cutting: false
+
+rrt_star:
+  step_size: 2.0           # maximum extension step (meters)
+  max_iterations: 1500     # maximum sampling iterations
+  goal_sample_rate: 0.15   # probability of sampling the goal directly
+  rewire_radius: 4.0       # neighborhood radius for parent selection & rewiring (meters)
+  goal_tolerance: 1.5      # distance to goal to consider connected (meters)
+  seed: 42                 # optional RNG seed for reproducibility (null for random)
+
+region_prioritizer:
+  max_danger_threshold: 0.70  # regions above this danger probability are unsafe
+  weights:
+    victim_prob: 0.40      # (+) higher victim probability increases priority
+    danger_prob: 0.25      # (-) higher danger reduces priority
+    uncertainty: 0.15      # (+) higher uncertainty increases exploration value
+    coverage: 0.10         # (-) higher exploration coverage reduces priority
+    travel_cost: 0.10      # (-) higher estimated travel cost reduces priority
+
+hybrid:
+  run_rrt_star_always: false  # if true, always run RRT* alongside A* and pick best
+  length_weight: 1.0          # weight for path length in candidate path selection
+  clearance_weight: 0.3       # reward weight for minimum obstacle clearance
+  time_weight: 0.1            # penalty weight for planning time (seconds)
+
