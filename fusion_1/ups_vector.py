@@ -203,7 +203,9 @@ class UnifiedPerceptualState:
         w_visual        : float,
         w_lidar         : float,
         danger_timer    : float,
-        thresh          : FusionThresholds = FusionThresholds()
+        thresh          : FusionThresholds = FusionThresholds(),
+        r_visual        : float | None = None,
+        r_lidar         : float | None = None,
     ) -> NavigationState:
         """
         Derive the discrete NavigationState from UPS scalar fields.
@@ -227,10 +229,13 @@ class UnifiedPerceptualState:
         -------
         NavigationState enum value
         """
-        both_sensors_degraded = (
-            w_visual < thresh.WEIGHT_FLOOR + 0.05 and
-            w_lidar  < thresh.WEIGHT_FLOOR + 0.05
-        )
+        if r_visual is not None and r_lidar is not None:
+            both_sensors_degraded = (
+                r_visual < thresh.WEIGHT_FLOOR + 0.05 and
+                r_lidar  < thresh.WEIGHT_FLOOR + 0.05
+            )
+        else:
+            both_sensors_degraded = (scene_conf < thresh.SCENE_BLIND_MAX)
 
         # Rule 1: BLIND
         if (scene_conf < thresh.SCENE_BLIND_MAX and both_sensors_degraded) or \
@@ -265,7 +270,9 @@ class UnifiedPerceptualState:
     def derive_dominant_sensor(
         w_visual : float,
         w_lidar  : float,
-        thresh   : FusionThresholds = FusionThresholds()
+        thresh   : FusionThresholds = FusionThresholds(),
+        r_visual : float | None = None,
+        r_lidar  : float | None = None,
     ) -> DominantSensor:
         """
         Classify which sensor is currently dominant based on weights.
@@ -280,10 +287,13 @@ class UnifiedPerceptualState:
         -------
         DominantSensor enum value
         """
-        both_low = (
-            w_visual < thresh.WEIGHT_FLOOR + 0.05 and
-            w_lidar  < thresh.WEIGHT_FLOOR + 0.05
-        )
+        if r_visual is not None and r_lidar is not None:
+            both_low = (
+                r_visual < thresh.WEIGHT_FLOOR + 0.05 and
+                r_lidar  < thresh.WEIGHT_FLOOR + 0.05
+            )
+        else:
+            both_low = (w_visual <= 0.0 and w_lidar <= 0.0)
         if both_low:
             return DominantSensor.NONE
 

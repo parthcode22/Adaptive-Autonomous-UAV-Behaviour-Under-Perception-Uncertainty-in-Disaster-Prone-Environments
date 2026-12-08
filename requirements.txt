@@ -1,0 +1,25 @@
+# 1. Core numerical libraries
+numpy>=1.21.0,<2.0.0
+
+# 2. Deep learning
+torch>=2.0.0,<2.5.0
+torchvision>=0.15.0,<0.20.0
+timm>=0.9.0,<1.1.0
+
+# 3. Computer vision
+opencv-python>=4.8.0,<4.11.0
+ultralytics>=8.0.0,<8.4.0
+
+# 4. Reinforcement learning
+gymnasium>=0.29.0,<1.1.0
+stable-baselines3>=2.1.0,<2.5.0
+
+# 5. Visualization
+matplotlib>=3.7.0,<3.10.0
+
+# 6. Testing
+# Project tests use Python's built-in unittest and unittest.mock (no third-party test runner required).
+
+# 7. Other project dependencies
+# No additional third-party dependencies required.
+

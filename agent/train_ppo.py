@@ -27,34 +27,26 @@ from .ppo_network import get_policy_kwargs
 
 
 class TrainingConfig:
-    """All tunable training hyperparameters, centralized."""
-
     # --- Environment ---
-    N_ENVS: int = 4
+    N_ENVS          : int   = 8
 
-    # --- PPO hyperparameters (Stable-Baselines3 defaults are reasonable
-    #     starting points; these are explicit here so they're visible
-    #     and easy to tune later) ---
-    LEARNING_RATE: float = 3e-4
-    N_STEPS: int = 2048
-    BATCH_SIZE: int = 64
-    N_EPOCHS: int = 10
-    GAMMA: float = 0.99
-    GAE_LAMBDA: float = 0.95
-    CLIP_RANGE: float = 0.2
-    ENT_COEF: float = 0.01  # entropy bonus — encourages exploration
+    # --- PPO hyperparameters ---
+    LEARNING_RATE   : float = 1e-4
+    N_STEPS         : int   = 4096
+    BATCH_SIZE      : int   = 256
+    N_EPOCHS        : int   = 10
+    GAMMA           : float = 0.995
+    GAE_LAMBDA      : float = 0.95
+    CLIP_RANGE      : float = 0.2
+    ENT_COEF        : float = 0.02
+    TOTAL_TIMESTEPS : int   = 2_000_000
 
-    # --- Training duration ---
-    TOTAL_TIMESTEPS: int = 500_000
-
-    # --- Logging / checkpoints ---
-    LOG_DIR: str = "./agent/logs"
-    CHECKPOINT_DIR: str = "./agent/checkpoints"
-    CHECKPOINT_FREQ: int = 25_000
-    EVAL_FREQ: int = 10_000
-    EVAL_EPISODES: int = 10
-
-
+    # --- Logging / checkpoints --- ← YOU DELETED THESE
+    LOG_DIR          : str  = "./agent/logs"
+    CHECKPOINT_DIR   : str  = "./agent/checkpoints"
+    CHECKPOINT_FREQ  : int  = 25_000
+    EVAL_FREQ        : int  = 10_000
+    EVAL_EPISODES    : int  = 10
 def make_env():
     """Factory function for a single UAVNavigationEnv instance, wrapped
     with Monitor for episode statistics tracking (reward, length)."""

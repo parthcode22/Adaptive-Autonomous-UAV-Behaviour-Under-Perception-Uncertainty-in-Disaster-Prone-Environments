@@ -27,7 +27,23 @@ class CoherenceMapComputer:
         self.SAFE_THRESHOLD = 0.45
 
     def compute(self, gray_image):
-        phase_result = self.extractor.extract(gray_image)
+        if not isinstance(gray_image, np.ndarray) or gray_image.size == 0 or gray_image.ndim != 2:
+            raise ValueError("gray_image must be a non-empty 2D numpy.ndarray")
+        if not np.all(np.isfinite(gray_image)):
+            raise ValueError("gray_image must contain only finite values (no NaN or Inf)")
+
+        if gray_image.dtype == np.uint8:
+            gray_f = gray_image.astype(np.float32) / 255.0
+            gray_u8 = gray_image
+        else:
+            gray_f = gray_image.astype(np.float32, copy=False)
+            if float(np.max(gray_f)) > 1.0:
+                gray_f = np.clip(gray_f / 255.0, 0.0, 1.0)
+            else:
+                gray_f = np.clip(gray_f, 0.0, 1.0)
+            gray_u8 = np.clip(gray_f * 255.0, 0.0, 255.0).astype(np.uint8)
+
+        phase_result = self.extractor.extract(gray_f)
 
         small_coh  = phase_result["small"]["phase_consistency"]
         normal_coh = phase_result["normal"]["phase_consistency"]
@@ -55,13 +71,12 @@ class CoherenceMapComputer:
         energy_score = float(np.clip(energy / self.ENERGY_REF, 0, 1))
 
         # ── Edge density ──
-        gray_u8 = (gray_image * 255).astype(np.uint8)
         edges   = cv2.Canny(gray_u8, 50, 150)
         edge_density = np.count_nonzero(edges) / edges.size
         edge_score   = float(np.clip(edge_density / 0.10, 0, 1))
 
         # ── Contrast ──
-        contrast = float(np.std(gray_image))
+        contrast = float(np.std(gray_f))
         contrast_score = float(np.clip(contrast / 0.20, 0, 1))
 
         # ── Informativeness (is there ANYTHING to navigate by) ──
@@ -103,7 +118,7 @@ class CoherenceMapComputer:
             es_r  = float(np.clip(e_r / self.ENERGY_REF, 0, 1))
             ed_r  = float(np.mean(edges_full[:, x0:x1]))
             eds_r = float(np.clip(ed_r / 0.10, 0, 1))
-            cs_r  = float(np.clip(np.std(gray_image[:, x0:x1]) / 0.20, 0, 1))
+            cs_r  = float(np.clip(np.std(gray_f[:, x0:x1]) / 0.20, 0, 1))
             info_r = 0.5*es_r + 0.25*eds_r + 0.25*cs_r
             coh_r  = float(np.mean(smooth_coherence[:, x0:x1]))
             return float(np.clip(info_r * (0.7 + 0.3*coh_r), 0, 1))

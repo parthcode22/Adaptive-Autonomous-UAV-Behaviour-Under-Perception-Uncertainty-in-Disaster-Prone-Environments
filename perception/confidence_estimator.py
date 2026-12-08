@@ -3,22 +3,36 @@ import cv2
 
 class ConfidenceEstimator:
 
-    def __init__(self, window=15):
+    def __init__(self, window=15, depth_var_scale=0.05):
+        if window <= 0 or window % 2 == 0:
+            raise ValueError(f"window must be a positive odd integer, got {window}")
+        if depth_var_scale <= 0 or not np.isfinite(depth_var_scale):
+            raise ValueError(f"depth_var_scale must be finite and > 0, got {depth_var_scale}")
         self.window = window
+        # Fixed, configurable variance scale (uncalibrated heuristic; requires empirical calibration)
+        self.depth_var_scale = float(depth_var_scale)
 
     def estimate(self, frame, depth_map):
+        if not isinstance(frame, np.ndarray) or frame.size == 0 or frame.ndim != 3 or frame.shape[2] != 3:
+            raise ValueError("frame must be a non-empty (H, W, 3) numpy.ndarray")
+        if not isinstance(depth_map, np.ndarray) or depth_map.size == 0 or depth_map.ndim != 2:
+            raise ValueError("depth_map must be a non-empty 2D numpy.ndarray")
+        if not np.all(np.isfinite(frame)) or not np.all(np.isfinite(depth_map)):
+            raise ValueError("frame and depth_map must contain only finite values (no NaN or Inf)")
+
+        depth_f = depth_map.astype(np.float32, copy=False)
 
         # -------------------------
         # DEPTH CONFIDENCE MAP
         # -------------------------
 
         blur_depth = cv2.GaussianBlur(
-            depth_map,
+            depth_f,
             (self.window, self.window),
             0
         )
 
-        diff = (depth_map - blur_depth) ** 2
+        diff = (depth_f - blur_depth) ** 2
 
         local_var = cv2.GaussianBlur(
             diff,
@@ -26,15 +40,12 @@ class ConfidenceEstimator:
             0
         )
 
-        depth_conf_map = 1.0 - (
-            local_var /
-            (local_var.max() + 1e-8)
-        )
+        depth_conf_map = 1.0 - (local_var / self.depth_var_scale)
 
         depth_conf_map = np.clip(
             depth_conf_map,
-            0,
-            1
+            0.0,
+            1.0
         )
 
         depth_score = float(

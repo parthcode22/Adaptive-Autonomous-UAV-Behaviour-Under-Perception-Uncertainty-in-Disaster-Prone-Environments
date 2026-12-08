@@ -1,9 +1,15 @@
+import os
 import cv2
 import numpy as np
 from ultralytics import YOLO
 
+_DEFAULT_MODEL_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "yolov8n.pt"
+)
+
+
 class DynamicObstacleDetector:
-    def __init__(self, model_size="yolov8s.pt"):
+    def __init__(self, model_size=_DEFAULT_MODEL_PATH):
         """
         model_size options:
         yolov8n.pt → nano  → fastest, lower accuracy
@@ -41,6 +47,7 @@ class DynamicObstacleDetector:
 
         # ── Optical flow for dynamic detection ──
         self.prev_gray   = None
+        self.last_frame_shape = (480, 640)
         self.flow_params = dict(
             winSize   = (15, 15),
             maxLevel  = 2,
@@ -55,6 +62,7 @@ class DynamicObstacleDetector:
         Run YOLO on frame.
         Returns list of detections with box, class, confidence.
         """
+        self.last_frame_shape = frame.shape[:2]
         results = self.model(
             frame,
             conf    = self.detect_threshold,
@@ -81,11 +89,19 @@ class DynamicObstacleDetector:
 
         return detections
 
-    def is_dynamic(self, frame, box):
+    def update_prev_frame(self, frame):
+        """Update stored previous grayscale frame once per input frame."""
+        self.prev_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    def is_dynamic(self, frame, box, update_prev=False):
         """
         Check if detected object is MOVING using optical flow.
         Static object → small flow → not dynamic
         Moving object → large flow → dynamic obstacle
+
+        Limitation: Farneback optical flow measures raw pixel motion inside
+        the bounding box without UAV ego-motion compensation; camera rotation
+        or translation can induce apparent flow on static objects.
 
         WHY optical flow?
         YOLO detects objects but cannot tell if they are moving.
@@ -94,7 +110,8 @@ class DynamicObstacleDetector:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
         if self.prev_gray is None:
-            self.prev_gray = gray
+            if update_prev:
+                self.prev_gray = gray
             return False, 0.0
 
         x1, y1, x2, y2 = box
@@ -120,27 +137,33 @@ class DynamicObstacleDetector:
 
         # Lowered threshold — 0.8 instead of 2.0, more sensitive
         is_moving = mean_flow > 0.8
-        self.prev_gray = gray
+        if update_prev:
+            self.prev_gray = gray
 
         return is_moving, round(mean_flow, 3)
 
-    def calculate_ttc(self, detection, drone_speed=1.0):
+    def calculate_ttc(self, detection, drone_speed=1.0, frame_shape=None):
         """
-        Time To Collision = Distance / Speed
-        Estimate distance from bounding box area.
-        Larger box = object is closer.
-        """
-        frame_area = 640 * 480
-        box_area   = detection["area"]
+        Compute a dimensionless relative Time-To-Collision (TTC) proxy.
 
-        if box_area == 0:
+        Note: Uses bounding-box area ratio as a relative distance proxy
+        (1 / sqrt(area_ratio)); output is NOT physical seconds and must not
+        be interpreted as metric collision time.
+        """
+        h, w = frame_shape[:2] if frame_shape is not None else self.last_frame_shape
+        frame_area = h * w
+        box_area   = detection.get("area", 0)
+
+        if frame_area <= 0 or box_area <= 0 or not np.isfinite(box_area):
+            return float('inf')
+        if not np.isfinite(drone_speed) or drone_speed <= 0.0:
             return float('inf')
 
         area_ratio = box_area / frame_area
         distance_proxy = 1.0 / (np.sqrt(area_ratio) + 1e-6)
 
         ttc = distance_proxy / (drone_speed + 1e-6)
-        return round(ttc, 2)
+        return round(float(ttc), 2)
 
     def draw(self, frame, detections, dynamic_flags):
         """
@@ -192,6 +215,7 @@ if __name__ == "__main__":
         for det in detections:
             is_moving, flow = detector.is_dynamic(frame, det["box"])
             dynamic_flags.append(is_moving)
+        detector.update_prev_frame(frame)
 
         frame = detector.draw(frame, detections, dynamic_flags)
 

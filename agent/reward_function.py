@@ -24,41 +24,33 @@ from fusion_1.ups_vector import NavigationState
 from .action_space import UAVAction
 
 class RewardConstants:
-    """All tunable reward weights and magnitudes, centralized."""
+    # --- R_safety ---
+    BLIND_CORRECT_ACTION_BONUS    : float =  0.20
+    BLIND_RECKLESS_PENALTY        : float = -0.80
+    DANGER_FULL_SPEED_PENALTY     : float = -0.40
+    DANGER_BACKTRACK_BONUS        : float =  0.10
 
-    # --- R_safety: action-conditioned on navigation_state ---
-    BLIND_CORRECT_ACTION_BONUS    : float =  0.10
-    BLIND_RECKLESS_PENALTY        : float = -0.50
-    DANGER_FULL_SPEED_PENALTY     : float = -0.30
-    DANGER_BACKTRACK_BONUS        : float =  0.05
+    # --- R_progress: INCREASED significantly ---
+    GOAL_PROGRESS_SCALE           : float = 5.0   # was 1.0
+    MAX_MISSION_DISTANCE          : float = 100.0
 
-    # --- R_progress: goal-directed (point A -> point B) ---
-    # Reward scales the change in distance-to-goal per step. Since this
-    # is now the PRIMARY mission driver, it gets a multiplier so it's
-    # comparable in magnitude to the terminal rewards.
-    GOAL_PROGRESS_SCALE            : float = 1.0
-    MAX_MISSION_DISTANCE           : float = 100.0   # meters — PLACEHOLDER,
-                                                       # revisit with real mission specs
+    # --- R_progress: victim secondary ---
+    SIGNAL_PROGRESS_SCALE         : float = 0.5   # was 0.1
 
-    # --- R_progress: victim-seeking is now secondary, small magnitude ---
-    # Kept as a minor shaping signal so the agent still prefers investigating
-    # nearby signals slightly, without overriding the primary goal-reaching drive.
-    SIGNAL_PROGRESS_SCALE          : float = 0.1
+    # --- R_smoothness: REMOVED penalty, add small bonus for consistency ---
+    ACTION_SWITCH_PENALTY         : float =  0.0   # was -0.05, was killing exploration
 
-    # --- R_smoothness ---
-    ACTION_SWITCH_PENALTY         : float = -0.05
-
-    # --- R_time ---
-    TIME_PENALTY                  : float = -0.01
+    # --- R_time: slightly increased to discourage hovering ---
+    TIME_PENALTY                  : float = -0.05  # was -0.01
 
     # --- R_terminal ---
-    CRASH_PENALTY                 : float = -20.0
-    VICTIM_FOUND_BONUS            : float = 10.0       # one-time, mid-episode, does NOT end episode
-    GOAL_REACHED_BONUS            : float = 20.0       # episode SUCCESS
-    TIMEOUT_PENALTY               : float = -10.0       # episode FAILURE (didn't reach B in time)
-    SUCCESS_RADIUS                 : float = 2.0         # meters — within this of point B = goal reached
+    CRASH_PENALTY                 : float = -30.0  # was -20
+    VICTIM_FOUND_BONUS            : float = 15.0   # was 10
+    GOAL_REACHED_BONUS            : float = 50.0   # was 20, must dominate all other signals
+    TIMEOUT_PENALTY               : float = -20.0  # was -10
+    SUCCESS_RADIUS                : float = 2.0
 
-    # --- Crash detection threshold ---
+    # --- Crash threshold ---
     CRASH_OBSTACLE_THRESHOLD      : float = 0.85
 @dataclass
 class RewardContext:
@@ -173,9 +165,10 @@ def _compute_progress_reward(
     return goal_progress + signal_progress
 
 def _compute_smoothness_reward(ctx: RewardContext, consts: RewardConstants) -> float:
-    """Penalizes switching actions between consecutive steps."""
-    if ctx.action != ctx.prev_action:
-        return consts.ACTION_SWITCH_PENALTY
+    # Reward forward motion slightly to break symmetry between
+    # hover (0 progress) and forward (positive progress)
+    if ctx.action in {UAVAction.FORWARD_NORMAL, UAVAction.FORWARD_SLOW}:
+        return 0.02
     return 0.0
 
 

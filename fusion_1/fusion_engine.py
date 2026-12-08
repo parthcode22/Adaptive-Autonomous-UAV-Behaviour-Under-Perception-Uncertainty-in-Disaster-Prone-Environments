@@ -206,11 +206,17 @@ class FusionEngine:
         reg_r = gabor.regional_right
 
         # 6. derive dominant sensor
-        dominant = UnifiedPerceptualState.derive_dominant_sensor(w_v, w_l, self.thresh)
+        dominant = UnifiedPerceptualState.derive_dominant_sensor(
+            w_v, w_l, self.thresh,
+            r_visual=weight_result.r_visual,
+            r_lidar=weight_result.r_lidar,
+        )
 
         # 7. derive nav state (pre-timer update)
         nav_state = UnifiedPerceptualState.derive_navigation_state(
-            scene_conf, obs_conf, w_v, w_l, self._danger_timer, self.thresh
+            scene_conf, obs_conf, w_v, w_l, self._danger_timer, self.thresh,
+            r_visual=weight_result.r_visual,
+            r_lidar=weight_result.r_lidar,
         )
 
         # 8. update danger timer
@@ -219,7 +225,9 @@ class FusionEngine:
         # 9. re-derive nav state with updated timer
         #    timer may have crossed BLIND threshold in this cycle
         nav_state = UnifiedPerceptualState.derive_navigation_state(
-            scene_conf, obs_conf, w_v, w_l, self._danger_timer, self.thresh
+            scene_conf, obs_conf, w_v, w_l, self._danger_timer, self.thresh,
+            r_visual=weight_result.r_visual,
+            r_lidar=weight_result.r_lidar,
         )
 
         # 10. update distance_to_last_signal (tracks UAV position vs. most

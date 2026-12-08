@@ -148,8 +148,6 @@ class PhaseMapExtractor:
             0.0, 1.0
         ))
         result["confidence"] = round(confidence, 4)
-        
-        print("Fine detail received:", result["fine_detail_score"])
 
         return result
 
