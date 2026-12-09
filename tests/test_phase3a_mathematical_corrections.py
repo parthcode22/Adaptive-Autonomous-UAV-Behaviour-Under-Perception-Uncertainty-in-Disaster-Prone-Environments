@@ -75,7 +75,7 @@ class TestDepthEstimatorValidation(unittest.TestCase):
             if "perception.depth_estimator" in sys.modules:
                 del sys.modules["perception.depth_estimator"]
             from perception.depth_estimator import DepthEstimator
-            return DepthEstimator(), mock_torch
+            return DepthEstimator(backend="midas"), mock_torch
 
     def test_valid_constant_nan_inf_and_invalid_image(self) -> None:
         img = np.zeros((48, 64, 3), dtype=np.uint8)

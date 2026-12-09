@@ -102,7 +102,7 @@ class TestDepthEstimator(unittest.TestCase):
                 del sys.modules["perception.depth_estimator"]
             from perception.depth_estimator import DepthEstimator
 
-            est = DepthEstimator()
+            est = DepthEstimator(backend="midas")
             mock_torch.hub.load.assert_any_call("intel-isl/MiDaS", "transforms")
 
             img = np.zeros((120, 160, 3), dtype=np.uint8)

@@ -2,17 +2,40 @@ import torch
 import cv2
 import numpy as np
 
+from .da3_depth_estimator import DA3DepthEstimator, DEFAULT_DA3_MODEL_ID
+
+
 class DepthEstimator:
-    def __init__(self, model_type="MiDaS_small"):
-        print('[DepthEstimator]loading MiDaS model...')
-        self.model=torch.hub.load("intel-isl/MiDaS",model_type)
-        self.model.eval()
-        transforms=torch.hub.load("intel-isl/MiDaS", "transforms")
-        self.transform =transforms.small_transform
-        print("[DepthEstimator]Model ready")
+    """
+    Unified relative-depth estimator interface.
+    Defaults to Depth Anything 3 Large (DA3-LARGE); MiDaS is retained as an
+    optional legacy backend (`backend="midas"`).
+    """
+
+    def __init__(self, model_type=None, backend="da3", device=None):
+        self.backend = backend.lower()
+        self.last_is_degenerate = False
+
+        if self.backend == "da3":
+            model_id = model_type or DEFAULT_DA3_MODEL_ID
+            self._da3 = DA3DepthEstimator(model_id=model_id, device=device)
+        elif self.backend == "midas":
+            midas_type = model_type or "MiDaS_small"
+            print('[DepthEstimator]loading MiDaS model...')
+            self.model=torch.hub.load("intel-isl/MiDaS", midas_type)
+            self.model.eval()
+            transforms=torch.hub.load("intel-isl/MiDaS", "transforms")
+            self.transform =transforms.small_transform
+            print("[DepthEstimator]Model ready")
+        else:
+            raise ValueError(f"Unsupported depth backend: {backend!r}. Use 'da3' or 'midas'.")
 
     def predict(self, bgr_image):
         """Predict uncalibrated relative depth map (same HxW as input). Not metric depth."""
+        if self.backend == "da3":
+            depth = self._da3.predict(bgr_image)
+            self.last_is_degenerate = self._da3.last_is_degenerate
+            return depth
         if not isinstance(bgr_image, np.ndarray) or bgr_image.size == 0 or bgr_image.ndim != 3 or bgr_image.shape[2] != 3:
             raise ValueError("bgr_image must be a non-empty (H, W, 3) numpy.ndarray")
         if not np.all(np.isfinite(bgr_image)):
